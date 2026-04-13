@@ -17,65 +17,133 @@ struct ContentView: View {
 
 struct SetupView: View {
     @ObservedObject var manager = FocusManager.shared
+    @State private var showingAddSchedule = false
+    @State private var scheduleToEdit: FocusSchedule?
     
     var body: some View {
-        ZStack {
-            Color(uiColor: .systemBackground).ignoresSafeArea()
-            
-            VStack(spacing: 40) {
-                VStack(spacing: 8) {
-                    Text("FocusBoy")
-                        .font(.system(size: 48, weight: .black, design: .rounded))
-                        .foregroundColor(.primary)
-                    Text("Free Kickback Mode")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .kerning(2)
-                }
-                .padding(.top, 60)
+        NavigationView {
+            ZStack {
+                Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
                 
-                Spacer()
-                
-                VStack(spacing: 20) {
-                    Text("\(Int(manager.sessionDurationMinutes)) min")
-                        .font(.system(size: 64, weight: .light, design: .monospaced))
+                List {
+                    Section {
+                        VStack(spacing: 8) {
+                            Text("FocusBoy")
+                                .font(.system(size: 40, weight: .black, design: .rounded))
+                                .padding(.top, 10)
+                            
+                            Text("Advanced Focus Control")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .kerning(2)
+                                .textCase(.uppercase)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
+                    }
                     
-                    Slider(value: $manager.sessionDurationMinutes, in: 1...60, step: 1)
-                        .tint(.black)
-                        .padding(.horizontal, 40)
+                    Section(header: Text("Manual Session")) {
+                        VStack(alignment: .leading, spacing: 20) {
+                            HStack {
+                                Text("\(Int(manager.sessionDurationMinutes)) min")
+                                    .font(.system(.title2, design: .monospaced))
+                                    .fontWeight(.bold)
+                                Spacer()
+                            }
+                            
+                            Slider(value: $manager.sessionDurationMinutes, in: 1...120, step: 5)
+                                .tint(.primary)
+                        }
+                        .padding(.vertical, 8)
+                        
+                        Toggle(isOn: $manager.isStrictMode) {
+                            VStack(alignment: .leading) {
+                                Text("Strict Mode")
+                                    .font(.headline)
+                                Text("No quitting allowed once started")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                    }
+                    
+                    Section(header: HStack {
+                        Text("Schedules")
+                        Spacer()
+                        Button(action: { showingAddSchedule = true }) {
+                            Image(systemName: "plus.circle.fill")
+                                .font(.title3)
+                        }
+                    }) {
+                        if manager.schedules.isEmpty {
+                            Text("No schedules created")
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                        } else {
+                            ForEach(manager.schedules) { schedule in
+                                Button(action: { scheduleToEdit = schedule }) {
+                                    HStack {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(schedule.name)
+                                                .font(.headline)
+                                                .foregroundColor(.primary)
+                                            Text("\(formatTime(schedule.startTime)) - \(formatTime(schedule.endTime))")
+                                                .font(.caption)
+                                                .foregroundColor(.secondary)
+                                        }
+                                        Spacer()
+                                        if schedule.isEnabled {
+                                            Image(systemName: "checkmark.circle.fill")
+                                                .foregroundColor(.green)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     
                     if manager.attemptCount > 0 {
-                        VStack(spacing: 4) {
-                            Text("\(manager.attemptCount)")
-                                .font(.system(.title2, design: .monospaced))
-                                .fontWeight(.bold)
-                            Text("TOTAL ATTEMPTS BLOCKED")
-                                .font(.caption2)
-                                .foregroundColor(.secondary)
-                                .kerning(1)
+                        Section(header: Text("Daily Stats")) {
+                            HStack {
+                                Text("Attempts Blocked Today")
+                                Spacer()
+                                Text("\(manager.attemptCount)")
+                                    .fontWeight(.bold)
+                                    .foregroundColor(.red)
+                            }
                         }
-                        .padding(.top, 10)
+                    }
+                    
+                    Section {
+                        Button(action: {
+                            manager.startSession()
+                        }) {
+                            Text("START FOCUS")
+                                .font(.headline)
+                                .fontWeight(.bold)
+                                .foregroundColor(Color(uiColor: .systemBackground)) // Adaptive text color
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                        }
+                        .listRowBackground(Color.primary) // Adaptive background color (Black in light, White in dark)
                     }
                 }
-                
-                Spacer()
-                
-                Button(action: {
-                    manager.startSession()
-                }) {
-                    Text("START SESSION")
-                        .font(.headline)
-                        .kerning(1.5)
-                        .foregroundColor(Color(uiColor: .systemBackground))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 20)
-                        .background(Color.primary)
-                        .cornerRadius(12)
-                }
-                .padding(.horizontal, 30)
-                .padding(.bottom, 40)
+                .listStyle(.insetGrouped)
+            }
+            .navigationBarHidden(true)
+            .sheet(isPresented: $showingAddSchedule) {
+                ScheduleEditorView(schedule: FocusSchedule.defaultSchedule, isNew: true)
+            }
+            .sheet(item: $scheduleToEdit) { schedule in
+                ScheduleEditorView(schedule: schedule, isNew: false)
             }
         }
+    }
+    
+    private func formatTime(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.timeStyle = .short
+        return formatter.string(from: date)
     }
 }
 
@@ -85,69 +153,79 @@ struct KickbackView: View {
     
     var body: some View {
         ZStack {
-            Color(uiColor: .label).ignoresSafeArea() // Inverse of background
+            Color(uiColor: .label).ignoresSafeArea()
             
-            VStack(spacing: 30) {
+            VStack(spacing: 40) {
                 Spacer()
                 
-                Text(manager.timeString)
-                    .font(.system(size: 80, weight: .thin, design: .monospaced))
-                    .foregroundColor(Color(uiColor: .systemBackground))
-                
-                if manager.attemptCount > 0 {
-                    HStack(spacing: 4) {
-                        Text("\(manager.attemptCount)")
-                            .font(.system(.title2, design: .monospaced))
-                            .fontWeight(.bold)
-                            .foregroundColor(.red)
-                        Text("cheating attempts logged")
+                // Progress Ring
+                ZStack {
+                    Circle()
+                        .stroke(Color.gray.opacity(0.3), lineWidth: 10)
+                        .frame(width: 260, height: 260)
+                    
+                    Circle()
+                        .trim(from: 0.0, to: CGFloat(manager.progress))
+                        .stroke(Color.red, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                        .frame(width: 260, height: 260)
+                        .rotationEffect(Angle(degrees: -90))
+                        .animation(.linear(duration: 1.0), value: manager.progress)
+                    
+                    VStack(spacing: 8) {
+                        Text(manager.timeString)
+                            .font(.system(size: 60, weight: .light, design: .monospaced))
+                            .foregroundColor(Color(uiColor: .systemBackground))
+                        
+                        Text("REMAINING")
                             .font(.caption)
+                            .fontWeight(.bold)
                             .foregroundColor(.gray)
-                            .textCase(.uppercase)
+                            .kerning(2)
                     }
                 }
                 
-                VStack(spacing: 12) {
-                    Text("STOP.")
-                        .font(.system(size: 60, weight: .black))
+                VStack(spacing: 16) {
+                    Text("KEEP OUT.")
+                        .font(.system(size: 50, weight: .black))
                         .foregroundColor(Color(uiColor: .systemBackground))
                     
-                    Text("GET BACK TO WORK")
-                        .font(.title3)
-                        .fontWeight(.bold)
-                        .foregroundColor(.red)
-                        .kerning(4)
+                    if manager.attemptCount > 0 {
+                        Text("\(manager.attemptCount) attempts logged")
+                            .font(.headline)
+                            .foregroundColor(.red)
+                            .textCase(.uppercase)
+                    }
+                    
+                    Text("Stay focused. Finish what you started.")
+                        .font(.subheadline)
+                        .foregroundColor(.gray)
                 }
-                
-                Text("Instagram is blocked for the next \(Int(manager.timeRemaining / 60) + 1) minutes.")
-                    .font(.subheadline)
-                    .foregroundColor(.gray)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 40)
                 
                 Spacer()
                 
-                Button("END SESSION EARLY") {
-                    showAbortConfirm = true
-                }
-                .font(.caption)
-                .foregroundColor(.gray)
-                .padding(.bottom, 20)
-                .alert("Give up?", isPresented: $showAbortConfirm) {
-                    Button("Keep Focusing", role: .cancel) { }
-                    Button("I'm a Cheater", role: .destructive) {
-                        manager.stopSession()
+                if !manager.isStrictMode {
+                    Button("END SESSION EARLY") {
+                        showAbortConfirm = true
                     }
-                } message: {
-                    Text("Are you sure you want to stop? Your focus streak will reset.")
+                    .font(.caption)
+                    .foregroundColor(.gray)
+                    .padding(.bottom, 20)
+                    .alert("Give up?", isPresented: $showAbortConfirm) {
+                        Button("Keep Focusing", role: .cancel) { }
+                        Button("I'm a Cheater", role: .destructive) {
+                            manager.stopSession()
+                        }
+                    } message: {
+                        Text("Strict Mode is off, but your focus streak will reset.")
+                    }
+                } else {
+                    Text("🔒 STRICT MODE ACTIVE")
+                        .font(.caption)
+                        .fontWeight(.bold)
+                        .foregroundColor(.gray)
+                        .padding(.bottom, 40)
                 }
             }
         }
-    }
-}
-
-struct ContentView_Previews: PreviewProvider {
-    static var previews: some View {
-        ContentView()
     }
 }

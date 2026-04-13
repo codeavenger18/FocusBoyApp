@@ -16,7 +16,8 @@ struct IsSessionActiveIntent: AppIntent {
     
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<Bool> {
-        return .result(value: FocusManager.shared.isFocusSessionActive)
+        // Now accounts for both manual timers and scheduled windows
+        return .result(value: FocusManager.shared.isEffectiveSessionActive)
     }
 }
 
