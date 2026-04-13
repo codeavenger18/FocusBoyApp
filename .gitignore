@@ -1,0 +1,32 @@
+# Xcode
+#
+# gitignore contributors: remember to update Global/Xcode.gitignore, Objective-C.gitignore & Swift.gitignore
+
+## User-specific
+xcuserdata/
+
+## Build artifacts
+build/
+DerivedData/
+*.hmap
+*.ipa
+*.bundle.js
+main.jsbundle
+
+## Playgrounds
+Timeline.xctimeline
+playground.xcworkspace
+
+## Swift Package Manager
+.build/
+
+## Continuity Camera
+*.continuatitycamera
+
+## Other
+*.moved-aside
+*.xcuserstate
+## macOS
+.DS_Store
+.AppleDouble
+.LSOverride
